@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>body{margin:0;font-size:14px}[hidden]{display:none!important}</style>
-<title>でんしゃ さんすう</title>
+<title>さんすう でんしゃ</title>
 <meta name="claude:search" content="タブレット向けの子ども用さんすうアプリ。でんしゃを指でタッチして数え、足し算・引き算・かけ算・わり算を学ぶ。数字が読めない子にもドットと音声でわかる。">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800&display=swap">
@@ -195,6 +195,14 @@ body{overflow-x:hidden}
 .trains.terms .keep.framed .group{border-color:transparent;background:none}
 .keep:not(.framed){border-width:0}
 .group.t1 .badge.out,.group.t2 .badge.out{background:var(--term)}
+#msg{min-width:0;word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance}
+.p-adult{padding-bottom:0}
+.p-adult summary{cursor:pointer;min-height:48px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:18px;list-style:none}
+.p-adult summary::-webkit-details-marker{display:none}
+.p-adult summary::after{content:'▼'}
+.p-adult[open] summary::after{content:'▲'}
+.p-adult[open] summary{margin:0 -14px 14px;border-bottom:3px solid var(--ink)}
+.p-adult[open]{padding-bottom:18px}
 </style>
 </head>
 <body>
@@ -268,17 +276,19 @@ const num=(n,q)=>q?'<div class="num q"><b>？</b></div>':`<div class="num"><b>${
 const el=(h)=>{const d=document.createElement('div');d.innerHTML=h.trim();return d.firstChild};
 const $=s=>app.querySelector(s);
 
+let adultOpen=false;
 function home(){
  clear();try{speechSynthesis.cancel()}catch(e){}
  const modes=[['count','１２３','かぞえる'],['add','＋','たしざん'],['sub','−','ひきざん'],['mul','×','かけざん'],['div','÷','わりざん']];
  const opt=(k,v,t)=>`<button data-k="${k}" data-v="${v}" aria-pressed="${cfg[k]===v}">${t}</button>`;
- app.innerHTML=`<h1>でんしゃ さんすう</h1>
- <section class="panel"><h2>① 計算を選ぶ</h2>
- <div class="menu">${modes.map(([m,s,n])=>`<button data-m="${m}"><span class="sym">${s}</span>${n}</button>`).join('')}</div></section>
- <section class="panel p-train"><h2>② 電車を選ぶ</h2>
+ app.innerHTML=`<h1>さんすう でんしゃ</h1>
+ <section class="panel p-train"><h2>① 電車を選ぶ</h2>
  <div class="picker"><button data-k="train" data-v="all" aria-pressed="${cfg.train==='all'}"><span class="sym">？</span>おまかせ</button>${TRAINS.map(([k,n])=>`<button data-k="train" data-v="${k}" aria-pressed="${cfg.train===k}">${car(k,0,false,true)}<span>${n}</span></button>`).join('')}</div></section>
- <section class="panel p-adult"><h2>大人用の設定</h2>
- <div class="set"><span>数</span><div>${opt('max',10,'10まで')}${opt('max',20,'20まで')}</div><span>足す・引く</span><div>${opt('terms',2,'2こ')}${opt('terms',3,'3こ')}</div></div></section>`;
+ <section class="panel"><h2>② 計算を選ぶ</h2>
+ <div class="menu">${modes.map(([m,s,n])=>`<button data-m="${m}"><span class="sym">${s}</span>${n}</button>`).join('')}</div></section>
+ <details class="panel p-adult"${adultOpen?' open':''}><summary>設定</summary>
+ <div class="set"><span>数</span><div>${opt('max',10,'10まで')}${opt('max',20,'20まで')}</div><span>足す・引く</span><div>${opt('terms',2,'2こ')}${opt('terms',3,'3こ')}</div></div></details>`;
+ const d=app.querySelector('details');d.ontoggle=()=>{adultOpen=d.open};
  app.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{S={mode:b.dataset.m,done:0,last:''};next()});
  app.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{
   const k=b.dataset.k,v=b.dataset.v;cfg[k]=k==='train'?v:k==='max'||k==='terms'?Number(v):v==='true';save();SFX.tap(1);
@@ -305,11 +315,20 @@ function next(){
  S.kind=cfg.train==='all'?pick(TRAINS)[0]:cfg.train;
  app.innerHTML=`<header><button id="back">もどる</button><div class="track" aria-label="5もん中 ${S.done}もん">${[0,1,2,3,4].map(j=>`<span class="stop ${j<S.done?'done':''}"></span>`).join('')}</div></header>
  <div class="say"><button id="again">もういちど<br>きく</button><span id="msg" role="status"></span></div>
- <div class="row" id="eq"></div><div class="field" id="field"></div><div class="answers"><h2>答え</h2><div class="choices" id="choices"></div></div>`;
- $('#back').onclick=home;$('#again').onclick=()=>speak(lastSay);
+ <div class="row" id="eq"></div><div class="field" id="field"></div><div class="answers"><h2>こたえ</h2><div class="choices" id="choices"></div></div>`;
+ $('#back').onclick=home;$('#again').onclick=()=>speak(problem()||lastSay);
  ({count:playCount,add:playAdd,sub:playSub,mul:playMul,div:playDiv})[S.mode]();
+ if(problem())speak(problem());
 }
-function say(t,shown){lastSay=t;$('#msg').textContent=shown||t;speak(t)}
+function say(t,shown){$('#msg').textContent=shown||t;if(S.mode==='count'){lastSay=t;speak(t)}}
+function problem(){
+ const q=S.q;
+ if(S.mode==='add')return q.p.join('たす')+'は？';
+ if(S.mode==='sub')return q.p.join('ひく')+'は？';
+ if(S.mode==='mul')return q.a+'かける'+q.c+'は？';
+ if(S.mode==='div')return q.t+'わる'+q.c+'は？';
+ return '';
+}
 function eq(sign,list){$('#eq').innerHTML=list.map((n,i)=>(i?`<span class="op">${sign}</span>`:'')+num(n)).join('')+`<span class="op">＝</span><span id="ans">${num(0,true)}</span>`}
 function carBtn(faces,seats,kind){const b=el(`<button class="car${seats?' seats':''}" aria-label="でんしゃ">${car(kind||S.kind,faces,seats)}</button>`);return b}
 function badge(b,n){b.classList.add('on');b.appendChild(el(`<span class="badge">${n}</span>`))}
@@ -356,12 +375,12 @@ function answer(n,b){
  if(n===S.q.ans){
   S.solved=true;S.done++;SFX.ok();later(SFX.run,1200);
   if($('#ans'))$('#ans').innerHTML=num(n);
-  say(`${WORDS[n]}。せいかい！`,'せいかい！');
+  say('せいかい！');speak(`${WORDS[n]}。せいかい！`);
   later(driveOff,500);
   
  }else{
   S.miss++;SFX.retry();b.classList.remove('shake');void b.offsetWidth;b.classList.add('shake');
-  say(`${WORDS[n]}。もういちど かぞえよう`);
+  say('もういちど かぞえよう');speak(`${WORDS[n]}。もういちど かぞえよう`);
  }
 }
 function groups(parts,seats,faces){
