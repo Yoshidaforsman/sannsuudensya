@@ -190,6 +190,11 @@ body{overflow-x:hidden}
 @media (max-width:600px),(max-height:760px){.ten .frame{grid-template-columns:repeat(5,24px);gap:4px;padding:5px}.ten i{width:24px;height:24px}#eq{margin-top:16px}}
 @media (orientation:landscape) and (max-height:500px){.ten .frame{grid-template-columns:repeat(5,18px);gap:3px;padding:4px}.ten i{width:18px;height:18px}#eq{margin-top:10px}}
 .big+.ten{margin-top:10px}
+.keep{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-end;gap:6px;max-width:100%;border:5px dotted transparent;border-radius:16px}
+.keep.framed{border-color:#12805a;background:#e2f5ec}
+.trains.terms .keep.framed .group{border-color:transparent;background:none}
+.keep:not(.framed){border-width:0}
+.group.t1 .badge.out,.group.t2 .badge.out{background:var(--term)}
 </style>
 </head>
 <body>
@@ -331,9 +336,9 @@ function choices(){
 }
 function driveOff(){
  const cars=[...app.querySelectorAll('.car:not(.gone)')];
- if(!cars.length)return;
+ if(!cars.length)return later(next,2900);
  const field=$('#field'),box=field.getBoundingClientRect(),n=cars.length;
- const w=Math.round(Math.max(44,Math.min(100,(innerWidth-24)/n))),left=Math.max(8,(innerWidth-w*n)/2);
+ const w=Math.round(Math.max(96,Math.min(140,innerWidth*.15))),left=Math.max(8,(innerWidth-w*n)/2);
  const row=el('<div class="convoy" aria-hidden="true"></div>');
  cars.forEach(c=>{const v=c.querySelector('svg').cloneNode(true);v.style.width=w+'px';row.appendChild(v)});
  row.style.left=left+'px';
@@ -342,7 +347,9 @@ function driveOff(){
  lane.style.top=Math.max(0,Math.min(box.height-w,mid-box.top-w*.36))+'px';
  lane.style.height=w+'px';lane.appendChild(row);
  field.classList.add('leaving');field.appendChild(lane);
- if(!matchMedia('(prefers-reduced-motion: reduce)').matches)row.animate([{transform:'translateX(0)'},{transform:`translateX(-${left+w*n+20}px)`}],{duration:1900,delay:700,easing:'ease-in',fill:'forwards'});
+ const run=Math.round(Math.max(1900,Math.min(4500,(left+w*n)/.55)));
+ later(next,run+1000);
+ if(!matchMedia('(prefers-reduced-motion: reduce)').matches)row.animate([{transform:'translateX(0)'},{transform:`translateX(-${left+w*n+20}px)`}],{duration:run,delay:700,easing:'ease-in',fill:'forwards'});
 }
 function answer(n,b){
  if(S.solved)return;
@@ -351,7 +358,7 @@ function answer(n,b){
   if($('#ans'))$('#ans').innerHTML=num(n);
   say(`${WORDS[n]}。せいかい！`,'せいかい！');
   later(driveOff,500);
-  later(next,3400);
+  
  }else{
   S.miss++;SFX.retry();b.classList.remove('shake');void b.offsetWidth;b.classList.add('shake');
   say(`${WORDS[n]}。もういちど かぞえよう`);
@@ -427,14 +434,24 @@ function playAdd(){
  ready(1);
 }
 function playSub(){
- const {p}=S.q;eq('−',p);
+ const {p}=S.q,three=p.length>2,rest=S.q.ans;eq('−',p);
  const sum=sumLine();
- const ten=tenBox(p[0]),black=()=>'#17222e';
- let rest=p[0];
- if(ten)ten(rest,black);
- const {all}=groups([p[0]]);
- const third=p.length>2?$('#eq').querySelectorAll('.num')[2]:null;if(third)third.classList.add('later');
- const round=(k,have)=>{
+ const ten=tenBox(p[0]);
+ // cars leave from the tail, so lay them out as: staying | 3rd term | 2nd term
+ const {t,all}=groups(three?[rest,p[2],p[1]]:[rest,p[1]]);
+ const gs=[...t.children],cards=[...$('#eq').querySelectorAll('.num')].slice(0,p.length);
+ const stay=gs[0],second=gs[gs.length-1],third=three?gs[1]:null;
+ const now=el('<div class="now joined"></div>');t.classList.add('terms');t.appendChild(now);
+ const keep=el('<div class="keep"></div>');now.appendChild(keep);now.appendChild(second);
+ keep.appendChild(stay);stay.classList.add('t0');second.classList.add('t1');
+ cards.forEach((c,i)=>c.classList.add('t'+i,'term'));
+ if(third){keep.appendChild(third);third.classList.add('t0');keep.classList.add('framed');cards[2].classList.add('later')}
+ const COLOR=['#12805a','#7b3fb3','#b35c00'];
+ // dots: the ones about to leave take that frame's colour; counted ones turn green
+ let have=p[0],leaving=p[1],color=COLOR[1];
+ const dots=(counted)=>ten(have,i=>i<counted?COLOR[0]:i>=have-leaving?color:'#17222e');
+ dots(0);
+ const round=k=>{
   const here=all.filter(x=>!x.classList.contains('gone'));clearCount(here);
   let gone=0;
   say(`${WORDS[p[k]]}だい、しゃこに かえそう。タッチしてね`,`${p[k]}だい しゃこへ かえそう`);
@@ -442,7 +459,8 @@ function playSub(){
   here.forEach((b,i)=>b.onclick=()=>{
    if(gone>=p[k]||b.classList.contains('gone'))return;
    if(i!==here.length-1-gone)return wrong();
-   b.classList.add('gone');SFX.depot();speak(WORDS[++gone]);b.appendChild(el(`<span class="badge out">${gone}</span>`));if(ten)ten(--rest,black);
+   b.classList.add('gone');SFX.depot();speak(WORDS[++gone]);b.appendChild(el(`<span class="badge out">${gone}</span>`));
+   have--;leaving--;dots(0);
    if(gone<p[k])return mark();
    setNext();
    const left=here.filter(x=>!x.classList.contains('gone'));clearCount(left);
@@ -450,15 +468,18 @@ function playSub(){
     say('のこりを タッチして かぞえよう');
     countable(left,()=>{
      if(k===p.length-1){say('のこりは なんりょう？');choices();return}
-     const n=have-p[k];sum.textContent=`${have} − ${p[k]} ＝ ${n}`;
+     const n=have;sum.textContent=`${p[0]} − ${p[1]} ＝ ${n}`;
      say(`のこりは ${WORDS[n]}りょう`,`のこりは ${n}りょう`);
-     later(()=>{third.classList.remove('later');sum.textContent=`${n} − ${p[2]}`;round(2,n)},2200);
-    });
+     later(()=>{
+      cards[2].classList.remove('later');keep.classList.remove('framed');third.classList.replace('t0','t2');
+      leaving=p[2];color=COLOR[2];dots(0);sum.textContent=`${n} − ${p[2]}`;round(2);
+     },2200);
+    },0,dots);
    },800);
   });
   mark();
  };
- round(1,p[0]);
+ round(1);
 }
 function playMul(){
  const {a,c}=S.q;eq('×',[a,c]);
