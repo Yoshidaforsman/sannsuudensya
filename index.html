@@ -1,4 +1,9 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>body{margin:0;font-size:14px}[hidden]{display:none!important}</style>
 <title>でんしゃ さんすう</title>
 <meta name="claude:search" content="タブレット向けの子ども用さんすうアプリ。でんしゃを指でタッチして数え、足し算・引き算・かけ算・わり算を学ぶ。数字が読めない子にもドットと音声でわかる。">
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -126,7 +131,12 @@ header{margin-bottom:22px}
 .person.going{outline:5px solid #1673c4;border-radius:50%;outline-offset:2px}
 @keyframes pulse{50%{transform:scale(1.08)}}
 @media (prefers-reduced-motion:reduce){.car.next{animation:none}}
+/* no rails or divider lines on the question screen */
+.group,.track,#eq,.answers{border:0}
+body{overflow-x:hidden}
 </style>
+</head>
+<body>
 <div id="app"></div>
 <script>
 const app=document.getElementById('app');
@@ -258,13 +268,20 @@ function choices(){
   b.onclick=()=>answer(n,b);box.appendChild(b);
  });
 }
+function driveOff(){
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ const cars=[...app.querySelectorAll('.car:not(.gone)')];
+ if(!cars.length)return;
+ const far=Math.max(...cars.map(c=>c.getBoundingClientRect().right))+60;
+ cars.forEach(c=>c.animate([{transform:'translateX(0)'},{transform:`translateX(-${far}px)`}],{duration:1900,easing:'ease-in',fill:'forwards'}));
+}
 function answer(n,b){
  if(S.solved)return;
  if(n===S.q.ans){
   S.solved=true;S.done++;SFX.ok();later(SFX.run,700);
   if($('#ans'))$('#ans').innerHTML=num(n);
   say(`${WORDS[n]}。せいかい！`,'せいかい！');
-  const r=el('<div class="run"></div>');r.innerHTML=car(S.kind).repeat(Math.max(2,Math.min(n,6)));$('#field').appendChild(r);
+  later(driveOff,500);
   later(next,2600);
  }else{
   S.miss++;SFX.retry();b.classList.remove('shake');void b.offsetWidth;b.classList.add('shake');
@@ -382,12 +399,12 @@ function playDiv(){
  say('ひかっている でんしゃを タッチして、ひとりずつ のせよう');
 }
 function goal(){
- app.innerHTML=`<div class="field"><h1>とうちゃく！ よく できました</h1><div class="run" style="animation-iteration-count:3">${car(cfg.train==='all'?'nex':cfg.train).repeat(5)}</div>
+ app.innerHTML=`<div class="field"><h1>とうちゃく！ よく できました</h1><div class="run" style="animation-iteration-count:3">${car(S.kind).repeat(5)}</div>
  <div class="row">${'<span class="sym">★</span>'.repeat(5)}</div><div class="row"><button class="big" id="more">もういっかい</button><button class="big" id="back">えらぶ</button></div></div>`;
  $('#more').onclick=()=>{S.done=0;next()};$('#back').onclick=home;
  SFX.goal();lastSay='とうちゃく。よくできました';speak(lastSay);
 }
 home();
 </script>
-
-</body></html>
+</body>
+</html>
