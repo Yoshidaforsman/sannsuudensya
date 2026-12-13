@@ -54,11 +54,16 @@ header{display:flex;align-items:center;gap:10px}
 .car.on svg{filter:drop-shadow(0 0 6px #ff9f1c) drop-shadow(0 0 3px #ff9f1c)}
 .car.gone{opacity:.25}
 .big{font-size:26px;background:var(--sun);align-self:center;min-width:220px;min-height:72px}
+.menu button.picked{outline:6px solid #1673c4;outline-offset:3px}
+.big.join{font-size:44px;font-weight:900;min-width:min(100%,340px);min-height:104px;border:6px solid #1673c4;border-radius:28px;letter-spacing:.08em;box-shadow:0 8px 0 #1673c4;animation:joinpulse 1.1s ease-in-out infinite}
+@keyframes joinpulse{50%{transform:scale(1.07)}}
+@media (prefers-reduced-motion:reduce){.big.join{animation:none}}
 .choices{display:flex;justify-content:center;gap:clamp(12px,4vw,40px);min-height:128px}
 .choices button{padding:6px;border:0;background:none;box-shadow:none}
 .choices .num{box-shadow:0 6px 0 var(--ink);width:clamp(92px,16vw,130px);min-height:120px}
 .choices .hint .num{background:var(--sun)}
 .person{width:48px;height:48px}
+.dots.tiny{gap:2px}.dots.tiny i{width:6px;height:6px}.dots.tiny i:nth-child(n){margin-top:0}
 .shake{animation:shake .4s}
 @keyframes shake{25%{transform:translateX(-10px)}75%{transform:translateX(10px)}}
 .run{position:fixed;left:0;bottom:30%;display:flex;gap:3px;pointer-events:none;animation:run 2.4s linear forwards}
@@ -117,6 +122,7 @@ header{display:flex;align-items:center;gap:10px}
 .trains.many.joined{display:grid;grid-template-columns:repeat(var(--cols),var(--w));justify-content:center}
 .trains.many .car .badge{top:-24px;width:30px;height:30px;line-height:24px;font-size:16px}
 .person{width:40px;height:40px}
+.row.small{gap:6px}.row.small .person{width:30px;height:30px}
 .trains .group .car.seats,.trains .car.seats{width:clamp(96px,15vw,140px)}
 header{margin-bottom:22px}
 .trains.apart{column-gap:48px}
@@ -163,6 +169,8 @@ body{overflow-x:hidden}
 .lane{position:absolute;left:50%;width:100vw;transform:translateX(-50%);overflow:hidden;pointer-events:none}
 .convoy{position:absolute;top:0}
 .field>.run{position:absolute}
+.field.goalf{padding-bottom:110px}
+.field.goalf>.run{bottom:8px}
 .field:has(>.run){overflow:hidden}
 .car,.big{scroll-margin:60px 0 70px}
 .answers{scroll-margin-bottom:8px}
@@ -203,6 +211,13 @@ body{overflow-x:hidden}
 .p-adult[open] summary::after{content:'▲'}
 .p-adult[open] summary{margin:0 -14px 14px;border-bottom:3px solid var(--ink)}
 .p-adult[open]{padding-bottom:18px}
+#eq .dots.tiny{gap:1px}#eq .dots.tiny i{width:4px;height:4px}
+.trains:not(.share):has(.car.seats){padding-top:40px}
+.trains:not(.share) .group:has(.car.seats){row-gap:76px}
+.dots.tens{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;width:auto;max-width:100%}
+.dots.tens .g{display:grid;grid-template-columns:repeat(5,auto);gap:2px;padding:2px;border:2px solid #8a97a3;border-radius:5px}
+.dots.tens i{width:6px;height:6px;margin:0!important}
+#eq .dots.tens{gap:3px}#eq .dots.tens .g{gap:1px;padding:1px;border-width:1px}#eq .dots.tens i{width:4px;height:4px}
 </style>
 </head>
 <body>
@@ -211,13 +226,15 @@ body{overflow-x:hidden}
 const app=document.getElementById('app');
 const TRAINS=[['sobu','総武線','そうぶせん'],['kamotsu','貨物列車','かもつれっしゃ'],['nex','成田<wbr>エクスプレス','なりたエクスプレス'],['keikyu','京急','けいきゅう'],['matsudo','京成<wbr>松戸線','けいせい まつどせん'],['kameido','亀戸線','かめいどせん'],['urban','東武<wbr>アーバン<wbr>パークライン','とうぶ アーバンパークライン'],['skytree','東武<wbr>スカイツリー<wbr>ライン','とうぶ スカイツリーライン']];
 const ONES=['','いち','に','さん','よん','ご','ろく','なな','はち','きゅう'];
-const WORDS=['ぜろ',...ONES.slice(1),'じゅう',...ONES.slice(1).map(x=>'じゅう'+x),'にじゅう'];
-const cfg={train:'all',max:10,sound:true,sfx:true,terms:3};
+const TENS=['','じゅう','にじゅう','さんじゅう','よんじゅう','ごじゅう','ろくじゅう','ななじゅう','はちじゅう','きゅうじゅう'];
+const WORDS=Array.from({length:100},(_,n)=>n?TENS[Math.floor(n/10)]+ONES[n%10]:'ぜろ');
+const cfg={train:'all',max:10,dan:1,sound:true,sfx:true,terms:2};
 try{Object.assign(cfg,JSON.parse(localStorage.getItem('densha')||'{}'))}catch(e){}
 if(cfg.max!==20)cfg.max=10;
+if(cfg.dan!=='r'&&!(cfg.dan>=1&&cfg.dan<=9))cfg.dan=1;
 cfg.sound=cfg.sfx=true; // sound and voice are always on
 const save=()=>{try{localStorage.setItem('densha',JSON.stringify(cfg))}catch(e){}};
-let S=null,timers=[],lastSay='',ac=null;
+let intro=false,S=null,timers=[],lastSay='',ac=null;
 // short, quiet sine/triangle tones only, so they do not pull attention away
 function tone(f,at=0,dur=.12,vol=.12,type='sine'){
  if(!cfg.sfx)return;
@@ -239,8 +256,26 @@ const later=(f,ms)=>timers.push(setTimeout(f,ms));
 const clear=()=>{timers.forEach(clearTimeout);timers=[]};
 function speak(t,queue){
  if(!cfg.sound||!window.speechSynthesis)return;
- try{if(!queue)speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='ja-JP';u.rate=.85;speechSynthesis.speak(u)}catch(e){}
+ try{if(!queue&&(speechSynthesis.speaking||speechSynthesis.pending))speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='ja-JP';u.rate=t.length<=6?1:.85;const v=jaVoice();if(v)u.voice=v;speechSynthesis.speak(u)}catch(e){}
 }
+let picking=false;
+// speak, then call cb once the voice has finished (or after a safety delay / when there is no voice)
+function speakThen(t,cb){
+ let n=0;const fin=()=>{if(!n++)cb()};
+ if(!cfg.sound||!window.speechSynthesis){fin();return}
+ try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='ja-JP';u.rate=1;const v=jaVoice();if(v)u.voice=v;
+  u.onend=()=>setTimeout(fin,250);u.onerror=fin;speechSynthesis.speak(u);setTimeout(fin,3000)}catch(e){fin()}
+}
+// prefer an on-device Japanese voice: network voices start noticeably later
+let _v=null;
+function jaVoice(){
+ if(_v)return _v;
+ const L=speechSynthesis.getVoices().filter(v=>/^ja/i.test(v.lang));
+ return _v=L.find(v=>v.localService)||L[0]||null;
+}
+try{speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>{_v=null;jaVoice()}}catch(e){}
+// warm up the speech engine on the first touch so the first word is not late
+addEventListener('pointerdown',()=>{try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch(e){}},{once:true});
 const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
 const pick=a=>a[rnd(0,a.length-1)];
 
@@ -265,20 +300,21 @@ function car(kind,faces,seats,lead){
   if(kind==='skytree')b+=r(3,44,94,8,'#e4002b')+r(3,52,94,5,'#16161a');
   if(seats){
    b+=r(7,14,86,29,'#eaf7ff',edge+' rx="4"');
-   const xs=[[],[50],[33,67],[24,50,76],[18,39,61,82],[18,34,50,66,82]][faces]||[],k=faces>4?.7:1;
-   xs.forEach(x=>b+=`<g transform="translate(${x} 28) scale(${k})"><circle r="10" fill="#f6c9a0" stroke="#222" stroke-width="1.5"/><circle cx="-3.5" cy="-2" r="1.6"/><circle cx="3.5" cy="-2" r="1.6"/><path d="M-4 3Q0 8 4 3" fill="none" stroke="#222" stroke-width="1.5"/></g>`);
+   const row=(m,y)=>Array.from({length:m},(_,i)=>[50+(i-(m-1)/2)*17,y]);
+   const xs=faces>5?[...row(Math.ceil(faces/2),23),...row(Math.floor(faces/2),36)]:([[],[50],[33,67],[24,50,76],[18,39,61,82],[18,34,50,66,82]][faces]||[]).map(x=>[x,28]),k=faces>5?.5:faces>4?.7:1;
+   xs.forEach(([x,y])=>b+=`<g transform="translate(${x} ${y}) scale(${k})"><circle r="10" fill="#f6c9a0" stroke="#222" stroke-width="1.5"/><circle cx="-3.5" cy="-2" r="1.6"/><circle cx="3.5" cy="-2" r="1.6"/><path d="M-4 3Q0 8 4 3" fill="none" stroke="#222" stroke-width="1.5"/></g>`);
   }else [10,39,68].forEach(x=>b+=r(x,18,22,22,'#bfe3f7','stroke="#222" stroke-width="1.5" rx="3"'));
  }
  return `<svg viewBox="0 0 100 72" aria-hidden="true">${b}${W}</svg>`;
 }
 const person='<svg class="person" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="#f6c9a0" stroke="#222" stroke-width="2"/><circle cx="14" cy="17" r="2.5"/><circle cx="26" cy="17" r="2.5"/><path d="M13 26Q20 32 27 26" fill="none" stroke="#222" stroke-width="2"/></svg>';
-const num=(n,q)=>q?'<div class="num q"><b>？</b></div>':`<div class="num"><b>${n}</b><div class="dots" style="grid-template-columns:repeat(${Math.min(n,5)},auto)">${'<i></i>'.repeat(n)}</div></div>`;
+const num=(n,q)=>q?'<div class="num q"><b>？</b></div>':`<div class="num"><b>${n}</b>${n>20?`<div class="dots tens">${Array.from({length:Math.ceil(n/10)},(_,g)=>`<span class="g">${'<i></i>'.repeat(Math.min(10,n-g*10))}</span>`).join('')}</div>`:`<div class="dots" style="grid-template-columns:repeat(${Math.min(n,5)},auto)">${'<i></i>'.repeat(n)}</div>`}</div>`;
 const el=(h)=>{const d=document.createElement('div');d.innerHTML=h.trim();return d.firstChild};
 const $=s=>app.querySelector(s);
 
 let adultOpen=false;
 function home(){
- clear();try{speechSynthesis.cancel()}catch(e){}
+ picking=false;clear();try{speechSynthesis.cancel()}catch(e){}
  const modes=[['count','１２３','かぞえる'],['add','＋','たしざん'],['sub','−','ひきざん'],['mul','×','かけざん'],['div','÷','わりざん']];
  const opt=(k,v,t)=>`<button data-k="${k}" data-v="${v}" aria-pressed="${cfg[k]===v}">${t}</button>`;
  app.innerHTML=`<h1>さんすう でんしゃ</h1>
@@ -287,11 +323,15 @@ function home(){
  <section class="panel"><h2>② 計算を選ぶ</h2>
  <div class="menu">${modes.map(([m,s,n])=>`<button data-m="${m}"><span class="sym">${s}</span>${n}</button>`).join('')}</div></section>
  <details class="panel p-adult"${adultOpen?' open':''}><summary>設定</summary>
- <div class="set"><span>数</span><div>${opt('max',10,'10まで')}${opt('max',20,'20まで')}</div><span>足す・引く</span><div>${opt('terms',2,'2こ')}${opt('terms',3,'3こ')}</div></div></details>`;
+ <div class="set"><span>数</span><div>${opt('max',10,'10まで')}${opt('max',20,'20まで')}</div><span>足す・引く</span><div>${opt('terms',2,'2こ')}${opt('terms',3,'3こ')}</div><span>かけ・わり<br>くくの だん</span><div>${opt('dan','r','ランダム')}${[1,2,3,4,5,6,7,8,9].map(n=>opt('dan',n,n+'のだん')).join('')}</div></div></details>`;
  const d=app.querySelector('details');d.ontoggle=()=>{adultOpen=d.open};
- app.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{S={mode:b.dataset.m,done:0,last:''};next()});
+ app.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{
+  if(picking)return;picking=true;b.classList.add('picked');
+  const go=()=>{if(!picking)return;picking=false;S={mode:b.dataset.m,done:0,last:''};intro=true;next()};
+  speakThen(b.textContent.replace(/^[^ぁ-んァ-ン]+/,''),go);
+ });
  app.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{
-  const k=b.dataset.k,v=b.dataset.v;cfg[k]=k==='train'?v:k==='max'||k==='terms'?Number(v):v==='true';save();SFX.tap(1);
+  const k=b.dataset.k,v=b.dataset.v;cfg[k]=k==='train'?v:k==='dan'?(v==='r'?'r':Number(v)):k==='max'||k==='terms'?Number(v):v==='true';save();SFX.tap(1);
   const y=scrollY;home();scrollTo(0,y);
   if(k==='train')speak(v==='all'?'おまかせ':TRAINS.find(t=>t[0]===v)[2]);
  });
@@ -302,9 +342,9 @@ function make(){
  if(m==='count'){return{ans:rnd(1,M)}}
  if(m==='add'){let p,sum;do{p=Array.from({length:cfg.terms},()=>rnd(1,9));sum=p.reduce((x,y)=>x+y)}while(sum>M||(M===20&&sum<8));return{p,ans:sum}}
  if(m==='sub'){const t=cfg.terms,a=rnd(M===20?8:3,M),p=[a];let left=a;for(let i=1;i<t;i++){const x=rnd(1,Math.min(9,left-(t-i)));p.push(x);left-=x}return{p,ans:left}}
- if(m==='mul'){const l=[[2,2],[2,3],[3,2],[2,4],[4,2],[3,3],[2,5],[5,2]];if(M===20)l.push([3,4],[4,3],[3,5],[5,3],[4,4],[4,5],[5,4]);const [a,c]=pick(l);return{a,c,ans:a*c}}
- const l=[[4,2],[6,2],[8,2],[10,2],[6,3],[9,3],[8,4],[10,5]];if(M===20)l.push([12,3],[12,4],[15,3],[15,5],[16,4],[20,4],[20,5]);
- const [t,c]=pick(l);return{t,c,ans:t/c};
+ const d=cfg.dan;
+ if(m==='mul'){const a=d==='r'?rnd(2,9):d,c=d==='r'?rnd(2,9):rnd(1,9);return{a,c,ans:a*c}}
+ {const c=d==='r'?rnd(2,9):d,q=d==='r'?rnd(2,9):rnd(1,9);return{t:q*c,c,ans:q}}
 }
 
 function next(){
@@ -316,11 +356,12 @@ function next(){
  app.innerHTML=`<header><button id="back">もどる</button><div class="track" aria-label="5もん中 ${S.done}もん">${[0,1,2,3,4].map(j=>`<span class="stop ${j<S.done?'done':''}"></span>`).join('')}</div></header>
  <div class="say"><button id="again">もういちど<br>きく</button><span id="msg" role="status"></span></div>
  <div class="row" id="eq"></div><div class="field" id="field"></div><div class="answers"><h2>こたえ</h2><div class="choices" id="choices"></div></div>`;
- $('#back').onclick=home;$('#again').onclick=()=>speak(problem()||lastSay);
+ $('#back').onclick=home;$('#again').onclick=()=>{const p=problem();if(p){speak(p);speak(S.instr||'',true)}else speak(lastSay)};
+ const q0=intro;intro=false;S.instr='';S.fresh=q0;
+ if(problem()){speak(problem(),q0);S.fresh=true}
  ({count:playCount,add:playAdd,sub:playSub,mul:playMul,div:playDiv})[S.mode]();
- if(problem())speak(problem());
 }
-function say(t,shown){$('#msg').textContent=shown||t;if(S.mode==='count'){lastSay=t;speak(t)}}
+function say(t,shown){$('#msg').textContent=shown||t;S.instr=t;lastSay=t;speak(t,S.fresh);S.fresh=false}
 function problem(){
  const q=S.q;
  if(S.mode==='add')return q.p.join('たす')+'は？';
@@ -345,7 +386,8 @@ function countable(btns,done,start=0,tick){
 }
 function choices(){
  const a=S.q.ans,set=new Set([a]);
- while(set.size<3){set.add(rnd(Math.max(1,a-2),Math.min(cfg.max,Math.max(3,a+2))))}
+ const cap=Math.max(cfg.max,a>20?81:0);
+ while(set.size<3){set.add(rnd(Math.max(1,a-2),Math.min(cap,Math.max(3,a+2))))}
  app.querySelectorAll('.car .badge:not(.out)').forEach(m=>{if(Number(m.textContent)===a)m.classList.add('final')});
  const box=$('#choices');box.innerHTML='';$('.answers').classList.add('on');reveal($('.answers'));
  [...set].sort((x,y)=>x-y).forEach(n=>{
@@ -379,13 +421,12 @@ function answer(n,b){
   later(driveOff,500);
   
  }else{
-  S.miss++;SFX.retry();b.classList.remove('shake');void b.offsetWidth;b.classList.add('shake');
-  say('もういちど かぞえよう');speak(`${WORDS[n]}。もういちど かぞえよう`);
+  S.miss++; // a wrong choice gets no reaction at all
  }
 }
 function groups(parts,seats,faces){
  const t=el('<div class="trains"></div>');
- if(parts.reduce((x,y)=>x+y,0)>10)t.classList.add('many');
+ if(!seats&&parts.reduce((x,y)=>x+y,0)>10)t.classList.add('many');
  const all=[];
  parts.forEach(n=>{const g=el('<div class="group"></div>');for(let i=0;i<n;i++){const c=carBtn(faces,seats);g.appendChild(c);all.push(c)}t.appendChild(g)});
  if(!seats&&all[0])all[0].innerHTML=car(S.kind,0,false,true);
@@ -399,7 +440,7 @@ function playCount(){
 }
 function reveal(e){later(()=>{if(e.isConnected)e.scrollIntoView({block:'nearest',behavior:'smooth'})},50)}
 function setNext(b){app.querySelectorAll('.car.next').forEach(x=>x.classList.remove('next'));if(b){b.classList.add('next');reveal(b)}}
-const wrong=()=>{SFX.retry();say('ひかっている でんしゃを タッチしてね')};
+const wrong=()=>{};
 function clearCount(btns){btns.forEach(b=>{b.onclick=null;b.classList.remove('on','next');const m=b.querySelector('.badge');if(m)m.remove()})}
 function tenBox(size){
  const frame='<div class="frame">'+'<i></i>'.repeat(10)+'</div>';
@@ -429,10 +470,10 @@ function playAdd(){
  const now=el('<div class="now"></div>');t.prepend(now);now.appendChild(gs[0]);
  const third=p.length>2?[cards[2],gs[2]]:[];
  third.forEach(x=>x.classList.add('later'));
- const go=el('<button class="big">つなげる</button>');t.before(go);
+ const go=el('<button class="big join">つなげる</button>');t.before(go);
  go.after($('.ten'));
  const ready=k=>{
-  go.hidden=false;reveal(go);say('「つなげる」を おして、でんしゃを つなげよう');
+  go.hidden=false;reveal(go);say('つなげる ボタンを おしてね','「つなげる」を おして、でんしゃを つなげよう');
   go.onclick=()=>{
    go.hidden=true;SFX.couple();
    const g=gs[k],before=g.getBoundingClientRect();
@@ -505,7 +546,7 @@ function playMul(){
  const sum=el('<div class="sum" aria-live="polite"></div>');$('#field').appendChild(sum);
  const {all}=groups([c],true,a);
  let total=0,n=0;
- say(`どの でんしゃにも ${a}人。タッチして ふやそう`,`どの でんしゃにも ${a}人。タッチして ふやそう`);
+ say(`どの でんしゃにも ${WORDS[a]}にん。ひかっている でんしゃを タッチしてね`,`どの でんしゃにも ${a}人。タッチして ふやそう`);
  all.forEach((b,i)=>b.onclick=()=>{
   if(b.classList.contains('on'))return;
   if(i!==n)return wrong();
@@ -520,7 +561,7 @@ function playMul(){
 }
 function playDiv(){
  const {t,c}=S.q;eq('÷',[t,c]);
- const wait=el(`<div class="row">${person.repeat(t)}</div>`);$('#field').appendChild(wait);
+ const wait=el(`<div class="row${t>30?' small':''}">${person.repeat(t)}</div>`);$('#field').appendChild(wait);
  const train=el('<div class="trains share"></div>');$('#field').appendChild(train);
  const load=Array(c).fill(0),cars=[];
  let turn=0,left=t;
@@ -533,18 +574,18 @@ function playDiv(){
   const b=carBtn(0,true);train.appendChild(b);cars.push(b);
   b.onclick=()=>{
    if(!left)return;
-   if(i!==turn){SFX.retry();say('ひかっている でんしゃを タッチしてね');return}
+   if(i!==turn)return
    load[i]++;left--;b.innerHTML=car(S.kind,load[i],true);b.appendChild(el(`<span class="badge">${load[i]}</span>`));
    wait.lastElementChild.remove();SFX.tap(load[i]);speak(WORDS[load[i]]);
    turn=(turn+1)%c;mark();
-   if(!left){train.classList.add('full');later(()=>{say('１りょうに なんにん？','1りょうに なんにん？');choices()},900)}
+   if(!left){train.classList.add('full');later(()=>{say('いちりょうに なんにん？','1りょうに なんにん？');choices()},900)}
   };
  }
  mark();
  say('ひかっている でんしゃを タッチして、ひとりずつ のせよう');
 }
 function goal(){
- app.innerHTML=`<div class="field"><h1>とうちゃく！ よく できました</h1><div class="run" style="animation-iteration-count:3">${car(S.kind,0,false,true)+car(S.kind).repeat(4)}</div>
+ app.innerHTML=`<div class="field goalf"><h1>とうちゃく！ よく できました</h1><div class="run" style="animation-iteration-count:3">${car(S.kind,0,false,true)+car(S.kind).repeat(4)}</div>
  <div class="row">${'<span class="sym">★</span>'.repeat(5)}</div><div class="row"><button class="big" id="more">もういっかい</button><button class="big" id="back">えらぶ</button></div></div>`;
  $('#more').onclick=()=>{S.done=0;next()};$('#back').onclick=home;
  SFX.goal();lastSay='とうちゃく。よくできました';speak(lastSay);
