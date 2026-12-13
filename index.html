@@ -218,6 +218,12 @@ body{overflow-x:hidden}
 .dots.tens .g{display:grid;grid-template-columns:repeat(5,auto);gap:2px;padding:2px;border:2px solid #8a97a3;border-radius:5px}
 .dots.tens i{width:6px;height:6px;margin:0!important}
 #eq .dots.tens{gap:3px}#eq .dots.tens .g{gap:1px;padding:1px;border-width:1px}#eq .dots.tens i{width:4px;height:4px}
+.setgrp{background:#fff;border:3px solid var(--ink);border-radius:14px;padding:10px 12px 14px;margin-bottom:14px}
+.setgrp h3{margin:0 0 10px;font-size:18px;text-align:center;border-bottom:3px dotted #8a97a3;padding-bottom:8px}
+.setgrp .set{grid-template-columns:1fr;gap:6px 0;justify-items:center}
+.setgrp .set span{font-size:15px;font-weight:700;margin-top:4px}
+.setgrp .set div{justify-content:center}
+.p-adult[open]{padding-bottom:4px}
 </style>
 </head>
 <body>
@@ -323,7 +329,10 @@ function home(){
  <section class="panel"><h2>② 計算を選ぶ</h2>
  <div class="menu">${modes.map(([m,s,n])=>`<button data-m="${m}"><span class="sym">${s}</span>${n}</button>`).join('')}</div></section>
  <details class="panel p-adult"${adultOpen?' open':''}><summary>設定</summary>
- <div class="set"><span>数</span><div>${opt('max',10,'10まで')}${opt('max',20,'20まで')}</div><span>足す・引く</span><div>${opt('terms',2,'2こ')}${opt('terms',3,'3こ')}</div><span>かけ・わり<br>くくの だん</span><div>${opt('dan','r','ランダム')}${[1,2,3,4,5,6,7,8,9].map(n=>opt('dan',n,n+'のだん')).join('')}</div></div></details>`;
+ <div class="setgrp"><h3>＋ − たす・ひく</h3>
+ <div class="set"><span>数の はんい</span><div>${opt('max',10,'10まで')}${opt('max',20,'20まで')}</div><span>式の 数</span><div>${opt('terms',2,'2こ')}${opt('terms',3,'3こ')}</div></div></div>
+ <div class="setgrp"><h3>× ÷ かけ・わり</h3>
+ <div class="set"><span>くくの だん</span><div>${opt('dan','r','ランダム')}${[1,2,3,4,5,6,7,8,9].map(n=>opt('dan',n,n+'のだん')).join('')}</div></div></div></details>`;
  const d=app.querySelector('details');d.ontoggle=()=>{adultOpen=d.open};
  app.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{
   if(picking)return;picking=true;b.classList.add('picked');
